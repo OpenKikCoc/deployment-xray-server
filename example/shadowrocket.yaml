@@ -1,0 +1,15 @@
+{
+  "title" : "Xary-TLS-eg",
+  "type" : "VLESS",
+  "host" : "your-domain.com",
+  "peer" : "your-domain.com",
+  "port" : "443",
+  # "password" : "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "tls" : true,
+  "obfs" : "none",
+  "udp" : 1,
+  # "method" : "auto",
+  # "proto" : "none",
+}
+
+# vless://aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa@your-domain.com:443?encryption=none&security=tls&sni=your-domain.com&type=tcp#Xary-TLS

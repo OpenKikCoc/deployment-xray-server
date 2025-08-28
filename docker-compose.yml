@@ -1,0 +1,42 @@
+version: '3'
+
+x-environment: &shared-env
+  DOMAIN: your-domain.com
+  CF_Token: your_cloudflare_api_token
+
+services:
+  certbot:
+    image: neilpang/acme.sh
+    container_name: certbot
+    restart: unless-stopped
+    volumes:
+      - ./certbot:/acme.sh/
+    environment: *shared-env
+    entrypoint: >
+      sh -c "
+        export AUTO_UPGRADE=0;
+
+        echo \"Domain: $$DOMAIN\";
+        echo \"CF_Token: $$CF_Token\";
+
+        echo \"Issuing new certificate for $$DOMAIN\";
+        ~/.acme.sh/acme.sh --issue --dns dns_cf -d $$DOMAIN --keylength ec-256 --server letsencrypt;
+
+        tail -f /dev/null
+      "
+
+  xray:
+    image: teddysun/xray
+    container_name: xray
+    restart: unless-stopped
+    depends_on:
+      - certbot
+    volumes:
+      - ./certs:/etc/xray/certs
+      - ./config.json:/etc/xray/config.json
+    ports:
+      - "443:443"
+    entrypoint: >
+      sh -c '
+        xray -config /etc/xray/config.json
+      '
