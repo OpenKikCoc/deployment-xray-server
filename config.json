@@ -1,33 +1,33 @@
 {
-    "inbounds": [
-      {
-        "port": 443,
-        "protocol": "vless",
-        "settings": {
-          "decryption": "none",
-          "clients": [
+  "inbounds": [
+    {
+      "port": 443,
+      "protocol": "vless",
+      "settings": {
+        "decryption": "none",
+        "clients": [
+          {
+            "id": "UUID_PLACEHOLDER"
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "tls",
+        "tlsSettings": {
+          "certificates": [
             {
-              "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+              "certificateFile": "/etc/xray/certs/server.crt",
+              "keyFile": "/etc/xray/certs/server.key"
             }
           ]
-        },
-        "streamSettings": {
-          "network": "tcp",
-          "security": "tls",
-          "tlsSettings": {
-            "certificates": [
-              {
-                "certificateFile": "/etc/xray/certs/fullchain.cer",
-                "keyFile": "/etc/xray/certs/xray.key"
-              }
-            ]
-          }
         }
       }
-    ],
-    "outbounds": [
-      {
-        "protocol": "freedom"
-      }
-    ]
-  }
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "freedom"
+    }
+  ]
+}

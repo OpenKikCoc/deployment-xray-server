@@ -1,42 +1,90 @@
 version: '3'
 
-x-environment: &shared-env
-  DOMAIN: your-domain.com
-  CF_Token: your_cloudflare_api_token
-
 services:
-  certbot:
+  acme:
     image: neilpang/acme.sh
-    container_name: certbot
+    container_name: acme
     restart: unless-stopped
     volumes:
-      - ./certbot:/acme.sh/
-    environment: *shared-env
-    entrypoint: >
+      - ./acme_data:/acme.sh
+      - ./certs:/certs
+    env_file:
+      - .env
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        # --- Config & Helpers ---
+        [ -z "$$DOMAIN" ] && echo "Error: DOMAIN not set" && exit 1
+        [ -z "$$CF_Token" ] && echo "Error: CF_Token not set" && exit 1
+        export CF_Email="$${CF_Email:-admin@localhost}"
+        
+        install_certs() {
+          echo "Installing certs to /certs..."
+          acme.sh --install-cert -d "$$DOMAIN" --ecc \
+            --key-file       /certs/server.key  \
+            --fullchain-file /certs/server.crt \
+            --reloadcmd     "chmod 644 /certs/server.key /certs/server.crt && echo 'Cert updated at $$(date)'"
+        }
+
+        # --- Main Logic ---
+        # 1. Issue Cert (if missing)
+        if [ ! -f "/acme.sh/$${DOMAIN}_ecc/$${DOMAIN}.key" ]; then
+          echo "Issuing certificate for $$DOMAIN..."
+          acme.sh --register-account -m "$$CF_Email"
+          acme.sh --issue --dns dns_cf -d "$$DOMAIN" --keylength ec-256 --server letsencrypt
+        fi
+
+        # 2. Install Cert (Always run to ensure /certs has files)
+        install_certs
+
+        # 3. Auto-Renewal Loop (Check every 12h)
+        echo "Starting renewal daemon..."
+        while true; do
+          sleep 43200
+          echo "Checking renewal..."
+          acme.sh --renew -d "$$DOMAIN" --ecc 2>&1 | grep -v "Skip" || true
+          install_certs 2>&1 | grep -v "Skip" || true
+        done
+
+  # Init container to prepare config
+  xray-init:
+    image: alpine:latest
+    container_name: xray-init
+    volumes:
+      - ./config.json:/etc/xray/config.json.template
+      - xray_config:/etc/xray/generated
+    env_file:
+      - .env
+    command: >
       sh -c "
-        export AUTO_UPGRADE=0;
-
-        echo \"Domain: $$DOMAIN\";
-        echo \"CF_Token: $$CF_Token\";
-
-        echo \"Issuing new certificate for $$DOMAIN\";
-        ~/.acme.sh/acme.sh --issue --dns dns_cf -d $$DOMAIN --keylength ec-256 --server letsencrypt;
-
-        tail -f /dev/null
+        if [ -n \"$$UUID\" ]; then
+          echo 'Replacing UUID...'
+          sed \"s/UUID_PLACEHOLDER/$$UUID/g\" /etc/xray/config.json.template > /etc/xray/generated/config.json
+        else
+          echo 'Using default config...'
+          cp /etc/xray/config.json.template /etc/xray/generated/config.json
+        fi
+        echo 'Config generated.'
       "
 
   xray:
-    image: teddysun/xray
+    image: ghcr.io/xtls/xray-core:latest
     container_name: xray
-    restart: unless-stopped
+    restart: always
+    user: root
     depends_on:
-      - certbot
+      acme:
+        condition: service_started
+      xray-init:
+        condition: service_completed_successfully
     volumes:
       - ./certs:/etc/xray/certs
-      - ./config.json:/etc/xray/config.json
+      - xray_config:/etc/xray
     ports:
       - "443:443"
-    entrypoint: >
-      sh -c '
-        xray -config /etc/xray/config.json
-      '
+    command: run -c /etc/xray/config.json
+
+volumes:
+  xray_config:

@@ -5,47 +5,81 @@ Docker deployment for Xray server
 
 Server: VLESS + TLS + Let's Encrypt (Cloudflare API) + Cloudflare DNS + Xray Docker
 
-Client: Stash / Shadowrocket
+## Quick Start
 
-### Preparation
+### 1. Configure
 
-- Cloudflare Domain & API Token
+1. Copy the example environment file:
+   ```bash
+   cp env.example .env
+   ```
+2. Edit `.env` and fill in your details:
+   - `DOMAIN`: Your domain name (e.g., `vpn.example.com`)
+   - `CF_Token`: Your Cloudflare API Token (with DNS:Edit permission)
+   - `CF_Email`: Your Cloudflare account email
+   - `UUID`: A valid UUID (see below for generation methods)
 
-- 443 Port
+   **Domain's DNS A Record should be configured in Cloudflare**
 
-## Server
+   **How to generate UUID:**
+   - **macOS/Linux**: Run `uuidgen` in terminal
+   - **Python**: Run `python3 -c "import uuid; print(uuid.uuid4())"`
+   - **Online**: Visit https://www.uuidgenerator.net/ or https://www.uuid.org/
+   - **Windows PowerShell**: Run `[guid]::NewGuid()`
 
-### 1. Env
-
-```yaml
-x-environment: &shared-env
-  DOMAIN: your-domain.com
-  CF_Token: your_cloudflare_api_token
-```
-
-### 2. Setup
-
-```bash
-mkdir -p certs
-
-docker-compose up -d
-
-docker-compose logs -f
-
-cp certbot/a.b.c_ecc/fullchain.cer certs/
-cp certbot/a.b.c_ecc/a.b.c.key certs/
-```
-
-### 3. Issue Cert
+### 2. Deploy
 
 ```bash
-docker exec -it certbot sh
-
-~/.acme.sh/acme.sh --issue --dns dns_cf -d $DOMAIN \
-  --key-file "/acme.sh/certs/$KEY_NAME" \
-  --fullchain-file "/acme.sh/certs/$CERT_NAME" --force
+docker compose up -d
 ```
 
-## Client
+That's it!
 
-Ref to `/example`.
+- The `acme` service will automatically issue a certificate and install it to `certs/server.crt` and `certs/server.key`.
+- The `xray` service will wait for the certificates and then start automatically using the UUID provided in `.env`.
+
+### Certificate Auto-Renewal
+
+- **Certificate Validity**: Let's Encrypt certificates are valid for **90 days** (3 months).
+- **Auto-Renewal**: The `acme` container automatically checks and renews certificates every 12 hours. Certificates are typically renewed about 30 days before expiration.
+- **No Manual Action Required**: As long as the containers are running, certificates will be renewed automatically.
+
+### 3. Client Config
+
+Run the helper script to generate client configurations (Shadowrocket link & Stash/Clash config):
+
+```bash
+./generate_client_config.sh
+```
+
+Copy the output to your client app.
+
+## Project Structure
+- `docker-compose.yml`: Main deployment file
+- `config.json`: Xray config template
+- `generate_client_config.sh`: Client config generator
+- `debug_server.py`: Diagnosis tool (Server self-check & Client connection test)
+
+## Troubleshooting
+
+If clients fail to connect despite a healthy server (verified by `./debug_server.py --mode server`), firewalls might be blocking specific TLS fingerprints.
+
+### Verification (Local Terminal)
+
+**1. Simulate Chrome (Browser-like Handshake)**
+
+If this works but your client fails, enable `uTLS` (fingerprint: `chrome`) in your client.
+
+```bash
+openssl s_client -connect ${DOMAIN}:443 -servername ${DOMAIN} -alpn h2,http/1.1
+```
+
+**2. Simulate Legacy Client**
+
+Tests basic connectivity without modern TLS features.
+
+```bash
+openssl s_client -connect ${DOMAIN}:443 -servername ${DOMAIN} -no_tls1_3
+```
+
+*Success = `Verify return code: 0 (ok)` / Failure = `Connection reset`*

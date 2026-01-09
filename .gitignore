@@ -1,12 +1,4 @@
 .env
-
-certs/
-certbot/
-
 .DS_Store
-Thumbs.db
-
-*.log
-
-*.tmp
-*.temp
+certs/
+acme_data/
