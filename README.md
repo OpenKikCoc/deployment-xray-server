@@ -7,13 +7,25 @@ Server: VLESS + TLS + Let's Encrypt (Cloudflare API) + Cloudflare DNS + Xray Doc
 
 ## Quick Start
 
-### 1. Configure
+### Option A: One-Click Install (Recommended)
 
-1. Copy the example environment file:
+Run this command on your server to install interactively:
+
+```bash
+bash <(curl -sSL https://raw.githubusercontent.com/openkikcoc/deployment-xray-server/main/install.sh)
+```
+*It will download files, guide you to configure `.env`, and start services automatically.*
+
+### Option B: Manual Install
+
+#### 1. Configure
+
+1. Clone or download this repo.
+2. Copy the example environment file:
    ```bash
    cp env.example .env
    ```
-2. Edit `.env` and fill in your details:
+3. Edit `.env` and fill in your details:
    - `DOMAIN`: Your domain name (e.g., `vpn.example.com`)
    - `CF_Token`: Your Cloudflare API Token (with DNS:Edit permission)
    - `CF_Email`: Your Cloudflare account email
@@ -27,7 +39,7 @@ Server: VLESS + TLS + Let's Encrypt (Cloudflare API) + Cloudflare DNS + Xray Doc
    - **Online**: Visit https://www.uuidgenerator.net/ or https://www.uuid.org/
    - **Windows PowerShell**: Run `[guid]::NewGuid()`
 
-### 2. Deploy
+#### 2. Deploy
 
 ```bash
 docker compose up -d
@@ -49,20 +61,21 @@ That's it!
 Run the helper script to generate client configurations (Shadowrocket link & Stash/Clash config):
 
 ```bash
-./generate_client_config.sh
+./scripts/generate_client_config.sh
 ```
 
 Copy the output to your client app.
 
 ## Project Structure
+- `install.sh`: One-click installer
 - `docker-compose.yml`: Main deployment file
-- `config.json`: Xray config template
-- `generate_client_config.sh`: Client config generator
-- `debug_server.py`: Diagnosis tool (Server self-check & Client connection test)
+- `config/config.json`: Xray config template
+- `scripts/generate_client_config.sh`: Client config generator
+- `scripts/debug_server.py`: Diagnosis tool (Server self-check & Client connection test)
 
 ## Troubleshooting
 
-If clients fail to connect despite a healthy server (verified by `./debug_server.py --mode server`), firewalls might be blocking specific TLS fingerprints.
+If clients fail to connect despite a healthy server (verified by `./scripts/debug_server.py --mode server`), firewalls might be blocking specific TLS fingerprints.
 
 ### Verification (Local Terminal)
 

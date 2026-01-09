@@ -53,7 +53,7 @@ services:
     image: alpine:latest
     container_name: xray-init
     volumes:
-      - ./config.json:/etc/xray/config.json.template
+      - ./config/config.json:/etc/xray/config.json.template
       - xray_config:/etc/xray/generated
     env_file:
       - .env
